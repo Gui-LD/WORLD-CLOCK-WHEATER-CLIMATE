@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relógio Mundial & Clima</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Barra de rolagem sutil para os chips de acesso rápido */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-enter {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-300 selection:bg-blue-500 selection:text-white">
+
+  <!-- Notificação Toast (Substitui alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cabeçalho / Barra Superior -->
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        
+        <!-- Logo e Título -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+                Relógio Mundial & Clima
+              </h1>
+              <p id="local-status" class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Carregando horário local...
+              </p>
+            </div>
+          </div>
+
+          <!-- Botão Tema Mobile -->
+          <button id="theme-toggle-mobile" aria-label="Alternar tema" class="md:hidden p-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+            <svg class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Controles Globais -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Alternador °C / °F -->
+          <div class="inline-flex rounded-xl bg-slate-200/80 dark:bg-slate-800 p-1 border border-slate-300/50 dark:border-slate-700/50" role="group" aria-label="Unidade de temperatura">
+            <button id="btn-unit-c" onclick="setTempUnit('C')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">°C</button>
+            <button id="btn-unit-f" onclick="setTempUnit('F')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">°F</button>
+          </div>
+
+          <!-- Alternador 24h / 12h -->
+          <div class="inline-flex rounded-xl bg-slate-200/80 dark:bg-slate-800 p-1 border border-slate-300/50 dark:border-slate-700/50" role="group" aria-label="Formato de hora">
+            <button id="btn-hour-24" onclick="setHourFormat(false)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">24h</button>
+            <button id="btn-hour-12" onclick="setHourFormat(true)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all">12h</button>
+          </div>
+
+          <!-- Atualizar Clima Manualmente -->
+          <button id="btn-refresh" onclick="refreshAllWeather(true)" title="Atualizar dados climáticos" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-sm transition">
+            <svg id="refresh-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Atualizar Clima</span>
+          </button>
+
+          <!-- Botão Tema Desktop -->
+          <button id="theme-toggle-desktop" aria-label="Alternar tema" class="hidden md:flex p-2.5 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+            <svg class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Painel de Busca e Adição Rápida -->
+    <section class="mb-8 bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800/80">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        
+        <!-- Campo de Busca com Autocomplete -->
+        <div class="lg:col-span-6 relative">
+          <label for="city-search" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Adicionar Cidade ou País
+          </label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </span>
+            <input 
+              type="text" 
+              id="city-search" 
+              autocomplete="off"
+              placeholder="Buscar cidade (ex: Tóquio, Paris, Dubai, Madrid, Seul...)" 
+              class="w-full pl-11 pr-10 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+            />
+            <button id="clear-search" onclick="clearSearchInput()" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Lista Suspensa de Resultados da Busca -->
+          <div id="search-results" class="hidden absolute left-0 right-0 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 z-40 divide-y divide-slate-100 dark:divide-slate-700/60">
+          </div>
+        </div>
+
+        <!-- Seletor Rápido (Chips de Capitais) -->
+        <div class="lg:col-span-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Acesso Rápido & Diretório Global
+            </span>
+            <div class="flex items-center gap-3">
+              <button onclick="openDirectoryModal('multi')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                <span>🌐</span> Países com vários fusos
+              </button>
+              <button onclick="resetDefaultCities()" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
+                Restaurar padrão
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openDirectoryModal('all')" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Explorar Todas (<span id="total-catalog-count">230+</span>)</span>
+            </button>
+            <div id="quick-add-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Barra de Status / Filtros / Ordenação -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
+          Painel Global
+        </h2>
+        <span id="cities-count" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+          0 locais
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+        <!-- Seletor de Ordenação -->
+        <div class="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5">
+          <span class="text-slate-400 font-medium">Ordenar:</span>
+          <select id="sort-select" onchange="setSortMode(this.value)" class="bg-transparent font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer">
+            <option value="manual" class="dark:bg-slate-900">Fixados & Ordem</option>
+            <option value="name" class="dark:bg-slate-900">Nome (A-Z)</option>
+            <option value="country" class="dark:bg-slate-900">País (A-Z)</option>
+            <option value="offset" class="dark:bg-slate-900">Fuso Horário</option>
+            <option value="temp-desc" class="dark:bg-slate-900">Maior Temperatura</option>
+            <option value="temp-asc" class="dark:bg-slate-900">Menor Temperatura</option>
+          </select>
+        </div>
+
+        <span id="api-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Clima ao vivo (Open-Meteo)
+        </span>
+      </div>
+    </div>
+
+    <!-- Grade de Cards das Cidades -->
+    <section id="cities-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <!-- Cards renderizados dinamicamente -->
+    </section>
+
+    <!-- Estado Vazio -->
+    <div id="empty-state" class="hidden text-center py-16 px-4 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-3xl">
+        🌍
+      </div>
+      <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-1">Nenhuma cidade no painel</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-5">
+        Use a barra de busca acima ou abra o diretório completo para explorar todas as capitais mundiais e fusos regionais.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <button onclick="openDirectoryModal('all')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+          Explorar Todas as Capitais
+        </button>
+        <button onclick="resetDefaultCities()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+          Carregar Painel Padrão
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal Explorador Global de Todas as Capitais & Fusos -->
+  <div id="directory-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-5xl max-h-[90vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+      
+      <!-- Cabeçalho do Modal -->
+      <div class="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <span>🌍</span> Diretório Mundial de Capitais & Fusos
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Todas as capitais soberanas da ONU e fusos horários regionais de países continentais
+            </p>
+          </div>
+          <button onclick="closeDirectoryModal()" aria-label="Fechar diretório" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Busca Interna no Modal + Filtros de Continente/Categoria -->
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="relative flex-1">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </span>
+            <input 
+              type="text" 
+              id="modal-search-input" 
+              oninput="renderDirectoryList()"
+              placeholder="Filtrar por capital, cidade, país, continente ou fuso (ex: Brasil, Rússia, UTC-3)..." 
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <!-- Abas de Continentes e Países Multi-Fuso -->
+        <div id="directory-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- Corpo Rolável do Modal -->
+      <div id="directory-list-container" class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/60 dark:bg-slate-950/40">
+        <!-- Lista renderizada via JS -->
+      </div>
+
+      <!-- Rodapé do Modal -->
+      <div class="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900">
+        <span id="directory-summary">Exibindo 0 locais</span>
+        <button onclick="closeDirectoryModal()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-semibold hover:bg-slate-700 transition">
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rodapé -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 mt-6 border-t border-slate-200/70 dark:border-slate-800/70 text-center sm:flex sm:items-center sm:justify-between text-xs text-slate-500 dark:text-slate-400">
+    <p>Relógio Mundial & Clima • Todas as Capitais Soberanas & Fusos Regionais (IANA)</p>
+    <p class="mt-2 sm:mt-0">Dados meteorológicos fornecidos por <a href="https://open-meteo.com/" target="_blank" rel="noopener" class="underline hover:text-blue-500">Open-Meteo API</a></p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. BASE DE DADOS COMPLETA: TODAS AS CAPITAIS MUNDIAIS + FUSOS REGIONAIS
+    // Formato compacto: [id, nome, pais, codigoISO, bandeira, continente, ianaTZ, lat, lon, tempFallback, isCapital, regiaoNota]
+    // =========================================================================
+    const RAW_LOCATIONS = [
+      // ==================== AMÉRICAS (CAPITAIS + FUSOS REGIONAIS) ====================
+      ['brasilia', 'Brasília', 'Brasil', 'BR', '🇧🇷', 'Américas', 'America/Sao_Paulo', -15.7939, -47.8828, 25, true, 'Capital • Horário de Brasília'],
+      ['sao-paulo', 'São Paulo', 'Brasil', 'BR', '🇧🇷', 'Américas', 'America/Sao_Paulo', -23.5505, -46.6333, 23, false, 'Fuso Brasília (Sudeste/Sul)'],
+      ['manaus', 'Manaus', 'Brasil', 'BR', '🇧🇷', 'Américas', 'America/Manaus', -3.1190, -60.0217, 31, false, 'Fuso Amazonas (UTC-4)'],
+      ['rio-branco', 'Rio Branco', 'Brasil', 'BR', '🇧🇷', 'Américas', 'America/Rio_Branco', -9.9754, -67.8249, 30, false, 'Fuso Acre (UTC-5)'],
+      ['noronha', 'Fernando de Noronha', 'Brasil', 'BR', '🇧🇷', 'Américas', 'America/Noronha', -3.8548, -32.4233, 28, false, 'Fuso Ilhas Atlânticas (UTC-2)'],
+
+      ['washington', 'Washington, D.C.', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/New_York', 38.9072, -77.0369, 17, true, 'Capital • Fuso Leste (EST)'],
+      ['new-york', 'Nova York', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/New_York', 40.7128, -74.0060, 16, false, 'Fuso Leste (EST)'],
+      ['chicago', 'Chicago', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/Chicago', 41.8781, -87.6298, 13, false, 'Fuso Central (CST)'],
+      ['denver', 'Denver', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/Denver', 39.7392, -104.9903, 14, false, 'Fuso Montanhas (MST)'],
+      ['los-angeles', 'Los Angeles', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/Los_Angeles', 34.0522, -118.2437, 22, false, 'Fuso Pacífico (PST)'],
+      ['anchorage', 'Anchorage', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'America/Anchorage', 61.2181, -149.9003, 4, false, 'Fuso Alasca (AKST)'],
+      ['honolulu', 'Honolulu', 'Estados Unidos', 'US', '🇺🇸', 'Américas', 'Pacific/Honolulu', 21.3069, -157.8583, 27, false, 'Fuso Havaí (HST)'],
+
+      ['ottawa', 'Ottawa', 'Canadá', 'CA', '🇨🇦', 'Américas', 'America/Toronto', 45.4215, -75.6972, 10, true, 'Capital • Fuso Leste'],
+      ['winnipeg', 'Winnipeg', 'Canadá', 'CA', '🇨🇦', 'Américas', 'America/Winnipeg', 49.8951, -97.1384, 7, false, 'Fuso Central'],
+      ['edmonton', 'Edmonton', 'Canadá', 'CA', '🇨🇦', 'Américas', 'America/Edmonton', 53.5461, -113.4938, 8, false, 'Fuso Montanhas'],
+      ['vancouver', 'Vancouver', 'Canadá', 'CA', '🇨🇦', 'Américas', 'America/Vancouver', 49.2827, -123.1207, 13, false, 'Fuso Pacífico'],
+      ['st-johns', "St. John's", 'Canadá', 'CA', '🇨🇦', 'Américas', 'America/St_Johns', 47.5615, -52.7126, 8, false, 'Fuso Terra Nova (UTC-3:30)'],
+
+      ['mexico-city', 'Cidade do México', 'México', 'MX', '🇲🇽', 'Américas', 'America/Mexico_City', 19.4326, -99.1332, 21, true, 'Capital • Fuso Central'],
+      ['cancun', 'Cancún', 'México', 'MX', '🇲🇽', 'Américas', 'America/Cancun', 21.1619, -86.8515, 29, false, 'Fuso Sudeste (Quintana Roo)'],
+      ['tijuana', 'Tijuana', 'México', 'MX', '🇲🇽', 'Américas', 'America/Tijuana', 32.5149, -117.0382, 20, false, 'Fuso Noroeste (Pacífico)'],
+
+      ['santiago', 'Santiago', 'Chile', 'CL', '🇨🇱', 'Américas', 'America/Santiago', -33.4489, -70.6693, 20, true, 'Capital • Chile Continental'],
+      ['easter-island', 'Ilha de Páscoa (Hanga Roa)', 'Chile', 'CL', '🇨🇱', 'Américas', 'Pacific/Easter', -27.1127, -109.3497, 23, false, 'Fuso Insular (UTC-6/-5)'],
+
+      ['quito', 'Quito', 'Equador', 'EC', '🇪🇨', 'Américas', 'America/Guayaquil', -0.1807, -78.4678, 16, true, 'Capital • Equador Continental'],
+      ['galapagos', 'Galápagos (Puerto Ayora)', 'Equador', 'EC', '🇪🇨', 'Américas', 'Pacific/Galapagos', -0.7402, -90.3138, 26, false, 'Fuso Galápagos (UTC-6)'],
+
+      ['nuuk', 'Nuuk', 'Groenlândia (Dinamarca)', 'GL', '🇬🇱', 'Américas', 'America/Nuuk', 64.1814, -51.6941, 1, true, 'Capital Territorial (UTC-2)'],
+      ['cayenne', 'Caiena', 'Guiana Francesa (França)', 'GF', '🇬🇫', 'Américas', 'America/Cayenne', 4.9224, -52.3135, 29, true, 'Ultramarino Francês (UTC-3)'],
+
+      ['buenos-aires', 'Buenos Aires', 'Argentina', 'AR', '🇦🇷', 'Américas', 'America/Argentina/Buenos_Aires', -34.6037, -58.3816, 21, true, 'Capital'],
+      ['la-paz', 'La Paz', 'Bolívia', 'BO', '🇧🇴', 'Américas', 'America/La_Paz', -16.4897, -68.1193, 12, true, 'Capital Administrativa'],
+      ['bogota', 'Bogotá', 'Colômbia', 'CO', '🇨🇴', 'Américas', 'America/Bogota', 4.7110, -74.0721, 15, true, 'Capital'],
+      ['georgetown', 'Georgetown', 'Guiana', 'GY', '🇬🇾', 'Américas', 'America/Guyana', 6.8013, -58.1551, 29, true, 'Capital'],
+      ['asuncion', 'Assunção', 'Paraguai', 'PY', '🇵🇾', 'Américas', 'America/Asuncion', -25.2637, -57.5759, 26, true, 'Capital'],
+      ['lima', 'Lima', 'Peru', 'PE', '🇵🇪', 'Américas', 'America/Lima', -12.0464, -77.0428, 21, true, 'Capital'],
+      ['paramaribo', 'Paramaribo', 'Suriname', 'SR', '🇸🇷', 'Américas', 'America/Paramaribo', 5.8520, -55.2038, 29, true, 'Capital'],
+      ['montevideo', 'Montevidéu', 'Uruguai', 'UY', '🇺🇾', 'Américas', 'America/Montevideo', -34.9011, -56.1645, 20, true, 'Capital'],
+      ['caracas', 'Caracas', 'Venezuela', 'VE', '🇻🇪', 'Américas', 'America/Caracas', 10.4806, -66.9036, 26, true, 'Capital'],
+      ['san-jose', 'San José', 'Costa Rica', 'CR', '🇨🇷', 'Américas', 'America/Costa_Rica', 9.9281, -84.0907, 23, true, 'Capital'],
+      ['san-salvador', 'San Salvador', 'El Salvador', 'SV', '🇸🇻', 'Américas', 'America/El_Salvador', 13.6929, -89.2182, 27, true, 'Capital'],
+      ['guatemala-city', 'Cidade da Guatemala', 'Guatemala', 'GT', '🇬🇹', 'Américas', 'America/Guatemala', 14.6349, -90.5069, 22, true, 'Capital'],
+      ['tegucigalpa', 'Tegucigalpa', 'Honduras', 'HN', '🇭🇳', 'Américas', 'America/Tegucigalpa', 14.0723, -87.1921, 24, true, 'Capital'],
+      ['managua', 'Manágua', 'Nicarágua', 'NI', '🇳🇮', 'Américas', 'America/Managua', 12.1150, -86.2362, 29, true, 'Capital'],
+      ['panama-city', 'Cidade do Panamá', 'Panamá', 'PA', '🇵🇦', 'Américas', 'America/Panama', 8.9824, -79.5199, 29, true, 'Capital'],
+      ['belmopan', 'Belmopan', 'Belize', 'BZ', '🇧🇿', 'Américas', 'America/Belize', 17.2510, -88.7590, 28, true, 'Capital'],
+      ['st-johns-ag', "Saint John's", 'Antígua e Barbuda', 'AG', '🇦🇬', 'Américas', 'America/Antigua', 17.1274, -61.8468, 28, true, 'Capital'],
+      ['nassau', 'Nassau', 'Bahamas', 'BS', '🇧🇸', 'Américas', 'America/Nassau', 25.0443, -77.3504, 27, true, 'Capital'],
+      ['bridgetown', 'Bridgetown', 'Barbados', 'BB', '🇧🇧', 'Américas', 'America/Barbados', 13.1132, -59.5988, 28, true, 'Capital'],
+      ['havana', 'Havana', 'Cuba', 'CU', '🇨🇺', 'Américas', 'America/Havana', 23.1136, -82.3666, 27, true, 'Capital'],
+      ['roseau', 'Roseau', 'Dominica', 'DM', '🇩🇲', 'Américas', 'America/Dominica', 15.3092, -61.3794, 28, true, 'Capital'],
+      ['st-georges', "Saint George's", 'Granada', 'GD', '🇬🇩', 'Américas', 'America/Grenada', 12.0561, -61.7488, 28, true, 'Capital'],
+      ['port-au-prince', 'Porto Príncipe', 'Haiti', 'HT', '🇭🇹', 'Américas', 'America/Port-au-Prince', 18.5944, -72.3074, 29, true, 'Capital'],
+      ['kingston', 'Kingston', 'Jamaica', 'JM', '🇯🇲', 'Américas', 'America/Jamaica', 18.0179, -76.8099, 29, true, 'Capital'],
+      ['santo-domingo', 'Santo Domingo', 'República Dominicana', 'DO', '🇩🇴', 'Américas', 'America/Santo_Domingo', 18.4861, -69.9312, 28, true, 'Capital'],
+      ['castries', 'Castries', 'Santa Lúcia', 'LC', '🇱🇨', 'Américas', 'America/St_Lucia', 14.0101, -60.9875, 28, true, 'Capital'],
+      ['basseterre', 'Basseterre', 'São Cristóvão e Neves', 'KN', '🇰🇳', 'Américas', 'America/St_Kitts', 17.3026, -62.7177, 28, true, 'Capital'],
+      ['kingstown', 'Kingstown', 'São Vicente e Granadinas', 'VC', '🇻🇨', 'Américas', 'America/St_Vincent', 13.1587, -61.2248, 28, true, 'Capital'],
+      ['port-of-spain', 'Port of Spain', 'Trinidad e Tobago', 'TT', '🇹🇹', 'Américas', 'America/Port_of_Spain', 10.6603, -61.5086, 29, true, 'Capital'],
+
+      // ==================== EUROPA (CAPITAIS + FUSOS REGIONAIS) ====================
+      ['moscow', 'Moscou', 'Rússia', 'RU', '🇷🇺', 'Europa', 'Europe/Moscow', 55.7558, 37.6173, 7, true, 'Capital • Horário de Moscou (UTC+3)'],
+      ['kaliningrad', 'Kaliningrado', 'Rússia', 'RU', '🇷🇺', 'Europa', 'Europe/Kaliningrad', 54.7104, 20.4522, 9, false, 'Fuso Extremo Oeste (UTC+2)'],
+      ['yekaterinburg', 'Ecaterimburgo', 'Rússia', 'RU', '🇷🇺', 'Ásia', 'Asia/Yekaterinburg', 56.8389, 60.6057, 5, false, 'Fuso Urais (UTC+5)'],
+      ['novosibirsk', 'Novosibirsk', 'Rússia', 'RU', '🇷🇺', 'Ásia', 'Asia/Novosibirsk', 55.0084, 82.9357, 3, false, 'Fuso Sibéria Ocidental (UTC+7)'],
+      ['irkutsk', 'Irkutsk', 'Rússia', 'RU', '🇷🇺', 'Ásia', 'Asia/Irkutsk', 52.2869, 104.3050, 2, false, 'Fuso Baikal (UTC+8)'],
+      ['vladivostok', 'Vladivostok', 'Rússia', 'RU', '🇷🇺', 'Ásia', 'Asia/Vladivostok', 43.1155, 131.8855, 8, false, 'Fuso Extremo Oriente (UTC+10)'],
+      ['kamchatka', 'Petropavlovsk-Kamchatski', 'Rússia', 'RU', '🇷🇺', 'Ásia', 'Asia/Kamchatka', 53.0245, 158.6433, 3, false, 'Fuso Kamchatka (UTC+12)'],
+
+      ['lisbon', 'Lisboa', 'Portugal', 'PT', '🇵🇹', 'Europa', 'Europe/Lisbon', 38.7223, -9.1393, 18, true, 'Capital • Portugal Continental'],
+      ['azores', 'Ponta Delgada (Açores)', 'Portugal', 'PT', '🇵🇹', 'Europa', 'Atlantic/Azores', 37.7412, -25.6756, 17, false, 'Fuso Açores (UTC-1/UTC)'],
+
+      ['madrid', 'Madri', 'Espanha', 'ES', '🇪🇸', 'Europa', 'Europe/Madrid', 40.4168, -3.7038, 17, true, 'Capital • Espanha Peninsular'],
+      ['canary', 'Las Palmas (Ilhas Canárias)', 'Espanha', 'ES', '🇪🇸', 'Europa', 'Atlantic/Canary', 28.1235, -15.4363, 22, false, 'Fuso Canárias (UTC+0/+1)'],
+
+      ['london', 'Londres', 'Reino Unido', 'GB', '🇬🇧', 'Europa', 'Europe/London', 51.5074, -0.1278, 13, true, 'Capital'],
+      ['paris', 'Paris', 'França', 'FR', '🇫🇷', 'Europa', 'Europe/Paris', 48.8566, 2.3522, 15, true, 'Capital'],
+      ['berlin', 'Berlim', 'Alemanha', 'DE', '🇩🇪', 'Europa', 'Europe/Berlin', 52.5200, 13.4050, 12, true, 'Capital'],
+      ['rome', 'Roma', 'Itália', 'IT', '🇮🇹', 'Europa', 'Europe/Rome', 41.9028, 12.4964, 19, true, 'Capital'],
+      ['tirana', 'Tirana', 'Albânia', 'AL', '🇦🇱', 'Europa', 'Europe/Tirane', 41.3275, 19.8187, 18, true, 'Capital'],
+      ['andorra-la-vella', 'Andorra-a-Velha', 'Andorra', 'AD', '🇦🇩', 'Europa', 'Europe/Andorra', 42.5063, 1.5218, 12, true, 'Capital'],
+      ['vienna', 'Viena', 'Áustria', 'AT', '🇦🇹', 'Europa', 'Europe/Vienna', 48.2082, 16.3738, 13, true, 'Capital'],
+      ['brussels', 'Bruxelas', 'Bélgica', 'BE', '🇧🇪', 'Europa', 'Europe/Brussels', 50.8503, 4.3517, 13, true, 'Capital'],
+      ['minsk', 'Minsk', 'Bielorrússia', 'BY', '🇧🇾', 'Europa', 'Europe/Minsk', 53.9006, 27.5590, 9, true, 'Capital'],
+      ['sarajevo', 'Sarajevo', 'Bósnia e Herzegovina', 'BA', '🇧🇦', 'Europa', 'Europe/Sarajevo', 43.8563, 18.4131, 14, true, 'Capital'],
+      ['sofia', 'Sófia', 'Bulgária', 'BG', '🇧🇬', 'Europa', 'Europe/Sofia', 42.6977, 23.3219, 14, true, 'Capital'],
+      ['nicosia', 'Nicósia', 'Chipre', 'CY', '🇨🇾', 'Europa', 'Asia/Nicosia', 35.1856, 33.3823, 23, true, 'Capital'],
+      ['zagreb', 'Zagreb', 'Croácia', 'HR', '🇭🇷', 'Europa', 'Europe/Zagreb', 45.8150, 15.9819, 15, true, 'Capital'],
+      ['copenhagen', 'Copenhague', 'Dinamarca', 'DK', '🇩🇰', 'Europa', 'Europe/Copenhagen', 55.6761, 12.5683, 11, true, 'Capital'],
+      ['bratislava', 'Bratislava', 'Eslováquia', 'SK', '🇸🇰', 'Europa', 'Europe/Bratislava', 48.1486, 17.1077, 13, true, 'Capital'],
+      ['ljubljana', 'Liubliana', 'Eslovênia', 'SI', '🇸🇮', 'Europa', 'Europe/Ljubljana', 46.0569, 14.5058, 14, true, 'Capital'],
+      ['tallinn', 'Tallinn', 'Estônia', 'EE', '🇪🇪', 'Europa', 'Europe/Tallinn', 59.4370, 24.7536, 8, true, 'Capital'],
+      ['helsinki', 'Helsinque', 'Finlândia', 'FI', '🇫🇮', 'Europa', 'Europe/Helsinki', 60.1699, 24.9384, 7, true, 'Capital'],
+      ['athens', 'Atenas', 'Grécia', 'GR', '🇬🇷', 'Europa', 'Europe/Athens', 37.9838, 23.7275, 20, true, 'Capital'],
+      ['budapest', 'Budapeste', 'Hungria', 'HU', '🇭🇺', 'Europa', 'Europe/Budapest', 47.4979, 19.0402, 14, true, 'Capital'],
+      ['dublin', 'Dublin', 'Irlanda', 'IE', '🇮🇪', 'Europa', 'Europe/Dublin', 53.3498, -6.2603, 12, true, 'Capital'],
+      ['reykjavik', 'Reykjavík', 'Islândia', 'IS', '🇮🇸', 'Europa', 'Atlantic/Reykjavik', 64.1466, -21.9426, 6, true, 'Capital'],
+      ['pristina', 'Pristina', 'Kosovo', 'XK', '🇽🇰', 'Europa', 'Europe/Belgrade', 42.6629, 21.1655, 14, true, 'Capital'],
+      ['riga', 'Riga', 'Letônia', 'LV', '🇱🇻', 'Europa', 'Europe/Riga', 56.9496, 24.1052, 9, true, 'Capital'],
+      ['vaduz', 'Vaduz', 'Liechtenstein', 'LI', '🇱🇮', 'Europa', 'Europe/Vaduz', 47.1410, 9.5209, 12, true, 'Capital'],
+      ['vilnius', 'Vilnius', 'Lituânia', 'LT', '🇱🇹', 'Europa', 'Europe/Vilnius', 54.6872, 25.2797, 9, true, 'Capital'],
+      ['luxembourg', 'Luxemburgo', 'Luxemburgo', 'LU', '🇱🇺', 'Europa', 'Europe/Luxembourg', 49.6116, 6.1319, 12, true, 'Capital'],
+      ['skopje', 'Escópia', 'Macedônia do Norte', 'MK', '🇲🇰', 'Europa', 'Europe/Skopje', 41.9981, 21.4254, 16, true, 'Capital'],
+      ['valletta', 'Valeta', 'Malta', 'MT', '🇲🇹', 'Europa', 'Europe/Malta', 35.8989, 14.5146, 20, true, 'Capital'],
+      ['chisinau', 'Chisinau', 'Moldávia', 'MD', '🇲🇩', 'Europa', 'Europe/Chisinau', 47.0105, 28.8638, 13, true, 'Capital'],
+      ['monaco', 'Mônaco', 'Mônaco', 'MC', '🇲🇨', 'Europa', 'Europe/Monaco', 43.7384, 7.4246, 17, true, 'Capital'],
+      ['podgorica', 'Podgorica', 'Montenegro', 'ME', '🇲🇪', 'Europa', 'Europe/Podgorica', 42.4304, 19.2594, 17, true, 'Capital'],
+      ['oslo', 'Oslo', 'Noruega', 'NO', '🇳🇴', 'Europa', 'Europe/Oslo', 59.9139, 10.7522, 8, true, 'Capital'],
+      ['amsterdam', 'Amsterdã', 'Países Baixos', 'NL', '🇳🇱', 'Europa', 'Europe/Amsterdam', 52.3676, 4.9041, 13, true, 'Capital'],
+      ['warsaw', 'Varsóvia', 'Polônia', 'PL', '🇵🇱', 'Europa', 'Europe/Warsaw', 52.2297, 21.0122, 11, true, 'Capital'],
+      ['prague', 'Praga', 'República Tcheca', 'CZ', '🇨🇿', 'Europa', 'Europe/Prague', 50.0755, 14.4378, 12, true, 'Capital'],
+      ['bucharest', 'Bucareste', 'Romênia', 'RO', '🇷🇴', 'Europa', 'Europe/Bucharest', 44.4268, 26.1025, 14, true, 'Capital'],
+      ['san-marino', 'San Marino', 'San Marino', 'SM', '🇸🇲', 'Europa', 'Europe/San_Marino', 43.9424, 12.4578, 16, true, 'Capital'],
+      ['belgrade', 'Belgrado', 'Sérvia', 'RS', '🇷🇸', 'Europa', 'Europe/Belgrade', 44.7866, 20.4489, 15, true, 'Capital'],
+      ['stockholm', 'Estocolmo', 'Suécia', 'SE', '🇸🇪', 'Europa', 'Europe/Stockholm', 59.3293, 18.0686, 9, true, 'Capital'],
+      ['bern', 'Berna', 'Suíça', 'CH', '🇨🇭', 'Europa', 'Europe/Zurich', 46.9480, 7.4474, 12, true, 'Capital'],
+      ['kyiv', 'Kiev', 'Ucrânia', 'UA', '🇺🇦', 'Europa', 'Europe/Kyiv', 50.4501, 30.5234, 11, true, 'Capital'],
+      ['vatican', 'Cidade do Vaticano', 'Vaticano', 'VA', '🇻🇦', 'Europa', 'Europe/Vatican', 41.9029, 12.4534, 19, true, 'Capital'],
+
+      // ==================== ÁSIA (CAPITAIS + FUSOS REGIONAIS) ====================
+      ['jakarta', 'Jacarta', 'Indonésia', 'ID', '🇮🇩', 'Ásia', 'Asia/Jakarta', -6.2088, 106.8456, 30, true, 'Capital • Fuso Ocidental (WIB)'],
+      ['makassar', 'Macáçar (Makassar)', 'Indonésia', 'ID', '🇮🇩', 'Ásia', 'Asia/Makassar', -5.1477, 119.4327, 30, false, 'Fuso Central / Bali (WITA)'],
+      ['jayapura', 'Jayapura (Papua)', 'Indonésia', 'ID', '🇮🇩', 'Ásia', 'Asia/Jayapura', -2.5916, 140.6690, 29, false, 'Fuso Oriental (WIT)'],
+
+      ['astana', 'Astana', 'Cazaquistão', 'KZ', '🇰🇿', 'Ásia', 'Asia/Almaty', 51.1694, 71.4491, 8, true, 'Capital • Cazaquistão Oriental'],
+      ['aktau', 'Aktau', 'Cazaquistão', 'KZ', '🇰🇿', 'Ásia', 'Asia/Aqtau', 43.6500, 51.1667, 14, false, 'Fuso Cazaquistão Ocidental'],
+
+      ['tokyo', 'Tóquio', 'Japão', 'JP', '🇯🇵', 'Ásia', 'Asia/Tokyo', 35.6762, 139.6503, 18, true, 'Capital'],
+      ['seoul', 'Seul', 'Coreia do Sul', 'KR', '🇰🇷', 'Ásia', 'Asia/Seoul', 37.5665, 126.9780, 16, true, 'Capital'],
+      ['pyongyang', 'Pyongyang', 'Coreia do Norte', 'KP', '🇰🇵', 'Ásia', 'Asia/Pyongyang', 39.0392, 125.7625, 14, true, 'Capital'],
+      ['beijing', 'Pequim', 'China', 'CN', '🇨🇳', 'Ásia', 'Asia/Shanghai', 39.9042, 116.4074, 16, true, 'Capital • Horário Único (UTC+8)'],
+      ['taipei', 'Taipé', 'Taiwan', 'TW', '🇹🇼', 'Ásia', 'Asia/Taipei', 25.0330, 121.5654, 24, true, 'Capital'],
+      ['kabul', 'Cabul', 'Afeganistão', 'AF', '🇦🇫', 'Ásia', 'Asia/Kabul', 34.5553, 69.2075, 17, true, 'Capital'],
+      ['riyadh', 'Riade', 'Arábia Saudita', 'SA', '🇸🇦', 'Ásia', 'Asia/Riyadh', 24.7136, 46.6753, 30, true, 'Capital'],
+      ['yerevan', 'Erevan', 'Armênia', 'AM', '🇦🇲', 'Ásia', 'Asia/Yerevan', 40.1872, 44.5152, 16, true, 'Capital'],
+      ['baku', 'Baku', 'Azerbaijão', 'AZ', '🇦🇿', 'Ásia', 'Asia/Baku', 40.4093, 49.8671, 17, true, 'Capital'],
+      ['manama', 'Manama', 'Bahrein', 'BH', '🇧🇭', 'Ásia', 'Asia/Bahrain', 26.2285, 50.5860, 29, true, 'Capital'],
+      ['dhaka', 'Daca', 'Bangladesh', 'BD', '🇧🇩', 'Ásia', 'Asia/Dhaka', 23.8103, 90.4125, 29, true, 'Capital'],
+      ['bandar-seri-begawan', 'Bandar Seri Begawan', 'Brunei', 'BN', '🇧🇳', 'Ásia', 'Asia/Brunei', 4.9031, 114.9398, 30, true, 'Capital'],
+      ['thimphu', 'Timbu', 'Butão', 'BT', '🇧🇹', 'Ásia', 'Asia/Thimphu', 27.4728, 89.6393, 15, true, 'Capital'],
+      ['phnom-penh', 'Phnom Penh', 'Camboja', 'KH', '🇰🇭', 'Ásia', 'Asia/Phnom_Penh', 11.5564, 104.9282, 31, true, 'Capital'],
+      ['doha', 'Doha', 'Catar', 'QA', '🇶🇦', 'Ásia', 'Asia/Qatar', 25.2854, 51.5310, 30, true, 'Capital'],
+      ['abu-dhabi', 'Abu Dhabi', 'Emirados Árabes Unidos', 'AE', '🇦🇪', 'Ásia', 'Asia/Dubai', 24.4539, 54.3773, 31, true, 'Capital'],
+      ['dubai', 'Dubai', 'Emirados Árabes Unidos', 'AE', '🇦🇪', 'Ásia', 'Asia/Dubai', 25.2048, 55.2708, 32, false, 'Emirado / Hub Global'],
+      ['manila', 'Manila', 'Filipinas', 'PH', '🇵🇭', 'Ásia', 'Asia/Manila', 14.5995, 120.9842, 30, true, 'Capital'],
+      ['tbilisi', 'Tbilisi', 'Geórgia', 'GE', '🇬🇪', 'Ásia', 'Asia/Tbilisi', 41.7151, 44.8271, 16, true, 'Capital'],
+      ['sanaa', 'Sana', 'Iêmen', 'YE', '🇾🇪', 'Ásia', 'Asia/Aden', 15.3694, 44.1910, 22, true, 'Capital'],
+      ['new-delhi', 'Nova Déli', 'Índia', 'IN', '🇮🇳', 'Ásia', 'Asia/Kolkata', 28.6139, 77.2090, 27, true, 'Capital • UTC+5:30'],
+      ['tehran', 'Teerã', 'Irã', 'IR', '🇮🇷', 'Ásia', 'Asia/Tehran', 35.6892, 51.3890, 19, true, 'Capital'],
+      ['baghdad', 'Bagdá', 'Iraque', 'IQ', '🇮🇶', 'Ásia', 'Asia/Baghdad', 33.3152, 44.3661, 26, true, 'Capital'],
+      ['jerusalem', 'Jerusalém', 'Israel', 'IL', '🇮🇱', 'Ásia', 'Asia/Jerusalem', 31.7683, 35.2137, 21, true, 'Capital'],
+      ['amman', 'Amã', 'Jordânia', 'JO', '🇯🇴', 'Ásia', 'Asia/Amman', 31.9454, 35.9284, 20, true, 'Capital'],
+      ['kuwait-city', 'Cidade do Kuwait', 'Kuwait', 'KW', '🇰🇼', 'Ásia', 'Asia/Kuwait', 29.3759, 47.9774, 29, true, 'Capital'],
+      ['vientiane', 'Vientiane', 'Laos', 'LA', '🇱🇦', 'Ásia', 'Asia/Vientiane', 17.9757, 102.6331, 29, true, 'Capital'],
+      ['beirut', 'Beirute', 'Líbano', 'LB', '🇱🇧', 'Ásia', 'Asia/Beirut', 33.8938, 35.5018, 22, true, 'Capital'],
+      ['kuala-lumpur', 'Kuala Lumpur', 'Malásia', 'MY', '🇲🇾', 'Ásia', 'Asia/Kuala_Lumpur', 3.1390, 101.6869, 30, true, 'Capital'],
+      ['male', 'Malé', 'Maldivas', 'MV', '🇲🇻', 'Ásia', 'Indian/Maldives', 4.1755, 73.5093, 29, true, 'Capital'],
+      ['naypyidaw', 'Naypyidaw', 'Mianmar', 'MM', '🇲🇲', 'Ásia', 'Asia/Yangon', 19.7633, 96.0785, 29, true, 'Capital'],
+      ['ulaanbaatar', 'Ulan Bator', 'Mongólia', 'MN', '🇲🇳', 'Ásia', 'Asia/Ulaanbaatar', 47.8864, 106.9057, 4, true, 'Capital'],
+      ['kathmandu', 'Catmandu', 'Nepal', 'NP', '🇳🇵', 'Ásia', 'Asia/Kathmandu', 27.7172, 85.3240, 20, true, 'Capital • UTC+5:45'],
+      ['muscat', 'Mascate', 'Omã', 'OM', '🇴🇲', 'Ásia', 'Asia/Muscat', 23.5880, 58.3829, 30, true, 'Capital'],
+      ['ramallah', 'Ramallah', 'Palestina', 'PS', '🇵🇸', 'Ásia', 'Asia/Hebron', 31.9038, 35.2034, 20, true, 'Sede Administrativa'],
+      ['islamabad', 'Islamabad', 'Paquistão', 'PK', '🇵🇰', 'Ásia', 'Asia/Karachi', 33.6844, 73.0479, 24, true, 'Capital'],
+      ['bishkek', 'Bisqueque', 'Quirguistão', 'KG', '🇰🇬', 'Ásia', 'Asia/Bishkek', 42.8746, 74.5698, 14, true, 'Capital'],
+      ['singapore', 'Singapura', 'Singapura', 'SG', '🇸🇬', 'Ásia', 'Asia/Singapore', 1.3521, 103.8198, 30, true, 'Cidade-Estado'],
+      ['damascus', 'Damasco', 'Síria', 'SY', '🇸🇾', 'Ásia', 'Asia/Damascus', 33.5138, 36.2765, 21, true, 'Capital'],
+      ['colombo', 'Sri Jayawardenepura Kotte', 'Sri Lanka', 'LK', '🇱🇰', 'Ásia', 'Asia/Colombo', 6.8941, 79.9025, 29, true, 'Capital'],
+      ['dushanbe', 'Duchambe', 'Tajiquistão', 'TJ', '🇹🇯', 'Ásia', 'Asia/Dushanbe', 38.5598, 68.7870, 17, true, 'Capital'],
+      ['bangkok', 'Bangkok', 'Tailândia', 'TH', '🇹🇭', 'Ásia', 'Asia/Bangkok', 13.7563, 100.5018, 31, true, 'Capital'],
+      ['dili', 'Díli', 'Timor-Leste', 'TL', '🇹🇱', 'Ásia', 'Asia/Dili', -8.5569, 125.5603, 29, true, 'Capital'],
+      ['ashgabat', 'Asgabate', 'Turcomenistão', 'TM', '🇹🇲', 'Ásia', 'Asia/Ashgabat', 37.9601, 58.3261, 19, true, 'Capital'],
+      ['ankara', 'Ancara', 'Turquia', 'TR', '🇹🇷', 'Ásia', 'Europe/Istanbul', 39.9334, 32.8597, 15, true, 'Capital'],
+      ['tashkent', 'Tashkent', 'Uzbequistão', 'UZ', '🇺🇿', 'Ásia', 'Asia/Tashkent', 41.2995, 69.2401, 17, true, 'Capital'],
+      ['hanoi', 'Hanói', 'Vietnã', 'VN', '🇻🇳', 'Ásia', 'Asia/Ho_Chi_Minh', 21.0285, 105.8542, 25, true, 'Capital'],
+
+      // ==================== ÁFRICA (CAPITAIS + FUSOS REGIONAIS) ====================
+      ['kinshasa', 'Kinshasa', 'República Democrática do Congo', 'CD', '🇨🇩', 'África', 'Africa/Kinshasa', -4.4419, 15.2663, 28, true, 'Capital • Congo Ocidental (UTC+1)'],
+      ['lubumbashi', 'Lubumbashi', 'República Democrática do Congo', 'CD', '🇨🇩', 'África', 'Africa/Lubumbashi', -11.6876, 27.5026, 24, false, 'Fuso Congo Oriental (UTC+2)'],
+
+      ['pretoria', 'Pretória', 'África do Sul', 'ZA', '🇿🇦', 'África', 'Africa/Johannesburg', -25.7479, 28.2293, 22, true, 'Capital Executiva'],
+      ['luanda', 'Luanda', 'Angola', 'AO', '🇦🇴', 'África', 'Africa/Luanda', -8.8390, 13.2894, 27, true, 'Capital'],
+      ['algiers', 'Argel', 'Argélia', 'DZ', '🇩🇿', 'África', 'Africa/Algiers', 36.7538, 3.0588, 20, true, 'Capital'],
+      ['porto-novo', 'Porto Novo', 'Benim', 'BJ', '🇧🇯', 'África', 'Africa/Porto-Novo', 6.4969, 2.6289, 29, true, 'Capital'],
+      ['gaborone', 'Gaborone', 'Botsuana', 'BW', '🇧🇼', 'África', 'Africa/Gaborone', -24.6282, 25.9231, 24, true, 'Capital'],
+      ['ouagadougou', 'Uagadugu', 'Burkina Faso', 'BF', '🇧🇫', 'África', 'Africa/Ouagadougou', 12.3714, -1.5197, 32, true, 'Capital'],
+      ['gitega', 'Gitega', 'Burundi', 'BI', '🇧🇮', 'África', 'Africa/Bujumbura', -3.4264, 29.9306, 22, true, 'Capital'],
+      ['praia', 'Praia', 'Cabo Verde', 'CV', '🇨🇻', 'África', 'Atlantic/Cape_Verde', 14.9330, -23.5133, 25, true, 'Capital'],
+      ['yaounde', 'Iaundé', 'Camarões', 'CM', '🇨🇲', 'África', 'Africa/Douala', 3.8480, 11.5021, 25, true, 'Capital'],
+      ['ndjamena', "N'Djamena", 'Chade', 'TD', '🇹🇩', 'África', 'Africa/Ndjamena', 12.1348, 15.0557, 33, true, 'Capital'],
+      ['moroni', 'Moroni', 'Comores', 'KM', '🇰🇲', 'África', 'Indian/Comoro', -11.7172, 43.2473, 27, true, 'Capital'],
+      ['brazzaville', 'Brazzaville', 'República do Congo', 'CG', '🇨🇬', 'África', 'Africa/Brazzaville', -4.2634, 15.2429, 28, true, 'Capital'],
+      ['yamoussoukro', 'Iamussucro', 'Costa do Marfim', 'CI', '🇨🇮', 'África', 'Africa/Abidjan', 6.8276, -5.2893, 28, true, 'Capital'],
+      ['djibouti', 'Djibuti', 'Djibuti', 'DJ', '🇩🇯', 'África', 'Africa/Djibouti', 11.5721, 43.1456, 30, true, 'Capital'],
+      ['cairo', 'Cairo', 'Egito', 'EG', '🇪🇬', 'África', 'Africa/Cairo', 30.0444, 31.2357, 25, true, 'Capital'],
+      ['asmara', 'Asmara', 'Eritreia', 'ER', '🇪🇷', 'África', 'Africa/Asmara', 15.3229, 38.9251, 19, true, 'Capital'],
+      ['mbabane', 'Mbabane', 'Essuatíni', 'SZ', '🇸🇿', 'África', 'Africa/Mbabane', -26.3054, 31.1367, 21, true, 'Capital'],
+      ['addis-ababa', 'Adis Abeba', 'Etiópia', 'ET', '🇪🇹', 'África', 'Africa/Addis_Ababa', 9.0320, 38.7469, 18, true, 'Capital'],
+      ['libreville', 'Libreville', 'Gabão', 'GA', '🇬🇦', 'África', 'Africa/Libreville', 0.4162, 9.4673, 27, true, 'Capital'],
+      ['banjul', 'Banjul', 'Gâmbia', 'GM', '🇬🇲', 'África', 'Africa/Banjul', 13.4549, -16.5790, 28, true, 'Capital'],
+      ['accra', 'Acra', 'Gana', 'GH', '🇬🇭', 'África', 'Africa/Accra', 5.6037, -0.1870, 29, true, 'Capital'],
+      ['conakry', 'Conacri', 'Guiné', 'GN', '🇬🇳', 'África', 'Africa/Conakry', 9.6412, -13.5784, 28, true, 'Capital'],
+      ['bissau', 'Bissau', 'Guiné-Bissau', 'GW', '🇬🇼', 'África', 'Africa/Bissau', 11.8817, -15.6178, 29, true, 'Capital'],
+      ['malabo', 'Malabo', 'Guiné Equatorial', 'GQ', '🇬🇶', 'África', 'Africa/Malabo', 3.7504, 8.7371, 27, true, 'Capital'],
+      ['maseru', 'Maseru', 'Lesoto', 'LS', '🇱🇸', 'África', 'Africa/Maseru', -29.3167, 27.4833, 18, true, 'Capital'],
+      ['monrovia', 'Monróvia', 'Libéria', 'LR', '🇱🇷', 'África', 'Africa/Monrovia', 6.3156, -10.8074, 27, true, 'Capital'],
+      ['tripoli', 'Trípoli', 'Líbia', 'LY', '🇱🇾', 'África', 'Africa/Tripoli', 32.8872, 13.1913, 22, true, 'Capital'],
+      ['antananarivo', 'Antananarivo', 'Madagascar', 'MG', '🇲🇬', 'África', 'Indian/Antananarivo', -18.8792, 47.5079, 21, true, 'Capital'],
+      ['lilongwe', 'Lilongwe', 'Maláui', 'MW', '🇲🇼', 'África', 'Africa/Blantyre', -13.9626, 33.7741, 23, true, 'Capital'],
+      ['bamako', 'Bamako', 'Mali', 'ML', '🇲🇱', 'África', 'Africa/Bamako', 12.6392, -8.0029, 32, true, 'Capital'],
+      ['rabat', 'Rabat', 'Marrocos', 'MA', '🇲🇦', 'África', 'Africa/Casablanca', 34.0209, -6.8416, 20, true, 'Capital'],
+      ['port-louis', 'Port Louis', 'Maurício', 'MU', '🇲🇺', 'África', 'Indian/Mauritius', -20.1609, 57.5012, 26, true, 'Capital'],
+      ['nouakchott', 'Nouakchott', 'Mauritânia', 'MR', '🇲🇷', 'África', 'Africa/Nouakchott', 18.0735, -15.9582, 27, true, 'Capital'],
+      ['maputo', 'Maputo', 'Moçambique', 'MZ', '🇲🇿', 'África', 'Africa/Maputo', -25.9692, 32.5732, 25, true, 'Capital'],
+      ['windhoek', 'Windhoek', 'Namíbia', 'NA', '🇳🇦', 'África', 'Africa/Windhoek', -22.5609, 17.0658, 23, true, 'Capital'],
+      ['niamey', 'Niamey', 'Níger', 'NE', '🇳🇪', 'África', 'Africa/Niamey', 13.5116, 2.1254, 33, true, 'Capital'],
+      ['abuja', 'Abuja', 'Nigéria', 'NG', '🇳🇬', 'África', 'Africa/Lagos', 9.0765, 7.3986, 29, true, 'Capital'],
+      ['nairobi', 'Nairóbi', 'Quênia', 'KE', '🇰🇪', 'África', 'Africa/Nairobi', -1.2921, 36.8219, 21, true, 'Capital'],
+      ['bangui', 'Bangui', 'República Centro-Africana', 'CF', '🇨🇫', 'África', 'Africa/Bangui', 4.3947, 18.5582, 28, true, 'Capital'],
+      ['kigali', 'Kigali', 'Ruanda', 'RW', '🇷🇼', 'África', 'Africa/Kigali', -1.9441, 30.0619, 22, true, 'Capital'],
+      ['sao-tome', 'São Tomé', 'São Tomé e Príncipe', 'ST', '🇸🇹', 'África', 'Africa/Sao_Tome', 0.3365, 6.7273, 27, true, 'Capital'],
+      ['dakar', 'Dacar', 'Senegal', 'SN', '🇸🇳', 'África', 'Africa/Dakar', 14.7167, -17.4677, 26, true, 'Capital'],
+      ['freetown', 'Freetown', 'Serra Leoa', 'SL', '🇸🇱', 'África', 'Africa/Freetown', 8.4657, -13.2317, 28, true, 'Capital'],
+      ['victoria', 'Victoria', 'Seicheles', 'SC', '🇸🇨', 'África', 'Indian/Mahe', -4.6191, 55.4513, 28, true, 'Capital'],
+      ['mogadishu', 'Mogadíscio', 'Somália', 'SO', '🇸🇴', 'África', 'Africa/Mogadishu', 2.0469, 45.3182, 29, true, 'Capital'],
+      ['khartoum', 'Cartum', 'Sudão', 'SD', '🇸🇩', 'África', 'Africa/Khartoum', 15.5007, 32.5599, 33, true, 'Capital'],
+      ['juba', 'Juba', 'Sudão do Sul', 'SS', '🇸🇸', 'África', 'Africa/Juba', 4.8594, 31.5713, 31, true, 'Capital'],
+      ['dodoma', 'Dodoma', 'Tanzânia', 'TZ', '🇹🇿', 'África', 'Africa/Dar_es_Salaam', -6.1630, 35.7516, 25, true, 'Capital'],
+      ['lome', 'Lomé', 'Togo', 'TG', '🇹🇬', 'África', 'Africa/Lome', 6.1256, 1.2254, 28, true, 'Capital'],
+      ['tunis', 'Túnis', 'Tunísia', 'TN', '🇹🇳', 'África', 'Africa/Tunis', 36.8065, 10.1815, 21, true, 'Capital'],
+      ['kampala', 'Campala', 'Uganda', 'UG', '🇺🇬', 'África', 'Africa/Kampala', 0.3476, 32.5825, 23, true, 'Capital'],
+      ['lusaka', 'Lusaca', 'Zâmbia', 'ZM', '🇿🇲', 'África', 'Africa/Lusaka', -15.3875, 28.3228, 23, true, 'Capital'],
+      ['harare', 'Harare', 'Zimbábue', 'ZW', '🇿🇼', 'África', 'Africa/Harare', -17.8252, 31.0335, 22, true, 'Capital'],
+
+      // ==================== OCEANIA (CAPITAIS + FUSOS REGIONAIS) ====================
+      ['canberra', 'Camberra', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Sydney', -35.2809, 149.1300, 19, true, 'Capital • Fuso Leste (AEST)'],
+      ['sydney', 'Sydney', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Sydney', -33.8688, 151.2093, 21, false, 'Fuso Leste (AEST)'],
+      ['brisbane', 'Brisbane', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Brisbane', -27.4705, 153.0260, 24, false, 'Fuso Queensland (sem horário verão)'],
+      ['adelaide', 'Adelaide', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Adelaide', -34.9285, 138.6007, 20, false, 'Fuso Central Sul (UTC+9:30/+10:30)'],
+      ['darwin', 'Darwin', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Darwin', -12.4634, 130.8456, 31, false, 'Fuso Território Norte (UTC+9:30)'],
+      ['perth', 'Perth', 'Austrália', 'AU', '🇦🇺', 'Oceania', 'Australia/Perth', -31.9505, 115.8605, 22, false, 'Fuso Ocidental (AWST - UTC+8)'],
+
+      ['wellington', 'Wellington', 'Nova Zelândia', 'NZ', '🇳🇿', 'Oceania', 'Pacific/Auckland', -41.2865, 174.7762, 16, true, 'Capital'],
+      ['suva', 'Suva', 'Fiji', 'FJ', '🇫🇯', 'Oceania', 'Pacific/Fiji', -18.1416, 178.4419, 27, true, 'Capital'],
+      ['tarawa', 'Tarawa do Sul', 'Kiribati', 'KI', '🇰🇮', 'Oceania', 'Pacific/Tarawa', 1.3291, 172.9790, 29, true, 'Capital • UTC+12'],
+      ['majuro', 'Majuro', 'Ilhas Marshall', 'MH', '🇲🇭', 'Oceania', 'Pacific/Majuro', 7.1164, 171.1858, 28, true, 'Capital'],
+      ['palikir', 'Palikir', 'Micronésia', 'FM', '🇫🇲', 'Oceania', 'Pacific/Pohnpei', 6.9248, 158.1610, 28, true, 'Capital'],
+      ['yaren', 'Yaren', 'Nauru', 'NR', '🇳🇷', 'Oceania', 'Pacific/Nauru', -0.5477, 166.9209, 29, true, 'Capital'],
+      ['ngerulmud', 'Ngerulmud', 'Palau', 'PW', '🇵🇼', 'Oceania', 'Pacific/Palau', 7.5004, 134.6243, 29, true, 'Capital'],
+      ['port-moresby', 'Port Moresby', 'Papua-Nova Guiné', 'PG', '🇵🇬', 'Oceania', 'Pacific/Port_Moresby', -9.4438, 147.1803, 28, true, 'Capital'],
+      ['apia', 'Apia', 'Samoa', 'WS', '🇼🇸', 'Oceania', 'Pacific/Apia', -13.8333, -171.7667, 28, true, 'Capital'],
+      ['honiara', 'Honiara', 'Ilhas Salomão', 'SB', '🇸🇧', 'Oceania', 'Pacific/Guadalcanal', -9.4456, 159.9729, 28, true, 'Capital'],
+      ['nukualofa', "Nuku'alofa", 'Tonga', 'TO', '🇹🇴', 'Oceania', 'Pacific/Tongatapu', -21.1393, -175.2049, 25, true, 'Capital'],
+      ['funafuti', 'Funafuti', 'Tuvalu', 'TV', '🇹🇻', 'Oceania', 'Pacific/Funafuti', -8.5211, 179.1962, 29, true, 'Capital'],
+      ['port-vila', 'Port Vila', 'Vanuatu', 'VU', '🇻🇺', 'Oceania', 'Pacific/Efate', -17.7333, 168.3273, 26, true, 'Capital']
+    ];
+
+    // Mapeia os dados compactos para objetos estruturados
+    const WORLD_CITIES = RAW_LOCATIONS.map(([id, name, country, code, flag, continent, tz, lat, lon, fallbackTemp, isCapital, regionNote]) => ({
+      id,
+      name,
+      country,
+      code,
+      flag,
+      continent,
+      tz,
+      lat,
+      lon,
+      fallbackTemp,
+      fallbackFeels: fallbackTemp + (fallbackTemp > 26 ? 2 : -1),
+      fallbackCode: fallbackTemp > 25 ? 1 : (fallbackTemp < 10 ? 3 : 2),
+      isCapital,
+      regionNote
+    }));
+
+    // Identifica quais códigos de país possuem múltiplos fusos cadastrados
+    const countryCountMap = WORLD_CITIES.reduce((acc, item) => {
+      acc[item.code] = (acc[item.code] || 0) + 1;
+      return acc;
+    }, {});
+    const MULTI_TZ_COUNTRY_CODES = new Set(
+      Object.keys(countryCountMap).filter(code => countryCountMap[code] > 1)
+    );
+
+    const DEFAULT_CITY_IDS = [
+      'brasilia', 'manaus', 'rio-branco',
+      'washington', 'los-angeles',
+      'london', 'lisbon', 'tokyo', 'moscow', 'canberra'
+    ];
+    const QUICK_CHIP_IDS = [
+      'brasilia', 'manaus', 'rio-branco', 'noronha',
+      'washington', 'los-angeles', 'london', 'lisbon', 'tokyo', 'moscow', 'vladivostok', 'canberra', 'perth'
+    ];
+
+    // =========================================================================
+    // 2. ESTADO DA APLICAÇÃO E PERSISTÊNCIA (LOCALSTORAGE V2)
+    // =========================================================================
+    const STORAGE_KEY = 'world_clock_weather_v2';
+
+    let state = {
+      selectedIds: [...DEFAULT_CITY_IDS],
+      pinnedIds: ['brasilia'],
+      tempUnit: 'C',       // 'C' ou 'F'
+      hour12: false,       // false = 24h, true = 12h
+      theme: 'dark',       // 'dark' ou 'light'
+      sortBy: 'manual',    // 'manual', 'name', 'country', 'offset', 'temp-desc', 'temp-asc'
+      activeTab: 'all',    // 'all', 'multi', 'Américas', 'Europa', 'Ásia', 'África', 'Oceania'
+      weatherCache: {}     // { [cityId]: { tempC, feelsC, windKmh, code, isDay, isOfflineFallback, updatedAt } }
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.selectedIds)) {
+            state.selectedIds = parsed.selectedIds.filter(id => WORLD_CITIES.some(c => c.id === id));
+          }
+          if (Array.isArray(parsed.pinnedIds)) state.pinnedIds = parsed.pinnedIds;
+          if (parsed.tempUnit === 'C' || parsed.tempUnit === 'F') state.tempUnit = parsed.tempUnit;
+          if (typeof parsed.hour12 === 'boolean') state.hour12 = parsed.hour12;
+          if (parsed.theme === 'dark' || parsed.theme === 'light') state.theme = parsed.theme;
+          if (parsed.sortBy) state.sortBy = parsed.sortBy;
+        }
+      } catch (e) {
+        console.warn('Não foi possível ler o localStorage:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        const toSave = {
+          selectedIds: state.selectedIds,
+          pinnedIds: state.pinnedIds,
+          tempUnit: state.tempUnit,
+          hour12: state.hour12,
+          theme: state.theme,
+          sortBy: state.sortBy
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) {
+        console.warn('Não foi possível salvar no localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. INTERPRETAÇÃO DE CÓDIGOS METEOROLÓGICOS (WMO - OPEN-METEO)
+    // =========================================================================
+    function getWeatherMeta(code, isDay = 1) {
+      if (code === 0) {
+        return {
+          label: isDay ? 'Céu limpo' : 'Noite limpa',
+          icon: isDay ? '☀️' : '🌙',
+          badgeClass: isDay ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+        };
+      }
+      if (code === 1 || code === 2) {
+        return {
+          label: 'Parcialmente nublado',
+          icon: isDay ? '⛅' : '☁️',
+          badgeClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300'
+        };
+      }
+      if (code === 3) {
+        return {
+          label: 'Nublado',
+          icon: '☁️',
+          badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+        };
+      }
+      if (code === 45 || code === 48) {
+        return {
+          label: 'Neblina',
+          icon: '🌫️',
+          badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+        };
+      }
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+        return {
+          label: 'Chuva',
+          icon: '🌧️',
+          badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-300'
+        };
+      }
+      if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+        return {
+          label: 'Neve',
+          icon: '❄️',
+          badgeClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300'
+        };
+      }
+      if (code >= 95 && code <= 99) {
+        return {
+          label: 'Trovoada',
+          icon: '⛈️',
+          badgeClass: 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
+        };
+      }
+      return {
+        label: 'Tempo estável',
+        icon: '🌤️',
+        badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-300'
+      };
+    }
+
+    function formatTemperature(tempC) {
+      if (tempC === null || tempC === undefined || isNaN(tempC)) return '--°';
+      if (state.tempUnit === 'F') {
+        const f = Math.round((tempC * 9) / 5 + 32);
+        return `${f}°F`;
+      }
+      return `${Math.round(tempC)}°C`;
+    }
+
+    // =========================================================================
+    // 4. INTEGRAÇÃO EM LOTES COM API OPEN-METEO E FALLBACK OFFLINE
+    // =========================================================================
+    async function fetchCityWeather(city) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&timezone=auto`;
+      
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        if (data && data.current) {
+          state.weatherCache[city.id] = {
+            tempC: data.current.temperature_2m,
+            feelsC: data.current.apparent_temperature,
+            windKmh: Math.round(data.current.wind_speed_10m || 12),
+            code: data.current.weather_code,
+            isDay: data.current.is_day,
+            isOfflineFallback: false,
+            updatedAt: Date.now()
+          };
+          return true;
+        }
+        throw new Error('Dados inválidos');
+      } catch (err) {
+        if (!state.weatherCache[city.id]) {
+          state.weatherCache[city.id] = {
+            tempC: city.fallbackTemp,
+            feelsC: city.fallbackFeels,
+            windKmh: 14,
+            code: city.fallbackCode,
+            isDay: isCityCurrentlyDay(city.tz) ? 1 : 0,
+            isOfflineFallback: true,
+            updatedAt: Date.now()
+          };
+        } else {
+          state.weatherCache[city.id].isOfflineFallback = true;
+        }
+        return false;
+      }
+    }
+
+    async function refreshAllWeather(showNotification = false) {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+      const citiesToFetch = state.selectedIds
+        .map(id => WORLD_CITIES.find(c => c.id === id))
+        .filter(Boolean);
+
+      // Processa em lotes de 8 requisições paralelas para evitar throttling da API
+      const batchSize = 8;
+      let anyOnline = false;
+
+      for (let i = 0; i < citiesToFetch.length; i += batchSize) {
+        const batch = citiesToFetch.slice(i, i + batchSize);
+        const results = await Promise.all(batch.map(city => fetchCityWeather(city)));
+        if (results.some(ok => ok === true)) anyOnline = true;
+        renderCitiesGrid();
+      }
+
+      updateApiStatusBadge(anyOnline || citiesToFetch.length === 0);
+
+      if (refreshIcon) {
+        setTimeout(() => refreshIcon.classList.remove('animate-spin'), 400);
+      }
+
+      if (showNotification) {
+        if (anyOnline) {
+          showToast('Temperaturas atualizadas em tempo real!', 'success');
+        } else {
+          showToast('Modo offline ativo: exibindo temperaturas estimadas.', 'warning');
+        }
+      }
+    }
+
+    function updateApiStatusBadge(isOnline) {
+      const badge = document.getElementById('api-status-badge');
+      if (!badge) return;
+      if (isOnline) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Clima ao vivo (Open-Meteo)`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> Modo offline (Estimativa local)`;
+      }
+    }
+
+    // =========================================================================
+    // 5. CÁLCULOS DE DATA, HORA, OFFSET UTC E DIFERENÇA RELATIVA (INTL)
+    // =========================================================================
+    function getUTCOffsetInfo(tz, now = new Date()) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz,
+          timeZoneName: 'shortOffset'
+        }).formatToParts(now);
+        const tzPart = parts.find(p => p.type === 'timeZoneName')?.value || 'GMT';
+        const label = tzPart.replace('GMT', 'UTC') === 'UTC' ? 'UTC+0' : tzPart.replace('GMT', 'UTC');
+
+        // Converte string como "UTC-3" ou "UTC+5:30" para minutos para ordenação
+        const match = label.match(/UTC([+-])(\d+)(?::(\d+))?/);
+        let offsetMinutes = 0;
+        if (match) {
+          const sign = match[1] === '-' ? -1 : 1;
+          const hrs = parseInt(match[2], 10);
+          const mins = parseInt(match[3] || '0', 10);
+          offsetMinutes = sign * (hrs * 60 + mins);
+        }
+        return { label, offsetMinutes };
+      } catch (e) {
+        return { label: 'UTC', offsetMinutes: 0 };
+      }
+    }
+
+    function getTimeDataForTimezone(tz, now = new Date()) {
+      const timeFormatter = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: tz,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: state.hour12
+      });
+
+      const parts = timeFormatter.formatToParts(now);
+      let hour = '00', minute = '00', second = '00', dayPeriod = '';
+      for (const p of parts) {
+        if (p.type === 'hour') hour = p.value;
+        if (p.type === 'minute') minute = p.value;
+        if (p.type === 'second') second = p.value;
+        if (p.type === 'dayPeriod') dayPeriod = p.value.toUpperCase();
+      }
+
+      const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: tz,
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+      const formattedDate = dateFormatter.format(now).replace('.', '');
+
+      const hour24Formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+
+      const targetDateObj = parseIntlPartsToUTCDate(hour24Formatter.formatToParts(now));
+      const localDateObj = parseIntlPartsToUTCDate(
+        new Intl.DateTimeFormat('en-US', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(now)
+      );
+
+      const diffMinutes = Math.round((targetDateObj - localDateObj) / 60000);
+      const diffHours = diffMinutes / 60;
+
+      let diffLabel = 'Mesmo horário local';
+      if (diffMinutes !== 0) {
+        const sign = diffHours > 0 ? '+' : '-';
+        const absHours = Math.abs(diffHours);
+        const formattedDiff = Number.isInteger(absHours)
+          ? `${absHours}h`
+          : `${Math.floor(absHours)}h${String(Math.abs(diffMinutes) % 60).padStart(2, '0')}`;
+        diffLabel = `${sign}${formattedDiff} em relação a você`;
+      }
+
+      const targetDayStr = `${targetDateObj.getUTCFullYear()}-${targetDateObj.getUTCMonth()}-${targetDateObj.getUTCDate()}`;
+      const localDayStr = `${localDateObj.getUTCFullYear()}-${localDateObj.getUTCMonth()}-${localDateObj.getUTCDate()}`;
+      let relativeDay = 'Hoje';
+      if (targetDateObj > localDateObj && targetDayStr !== localDayStr) relativeDay = 'Amanhã';
+      if (targetDateObj < localDateObj && targetDayStr !== localDayStr) relativeDay = 'Ontem';
+
+      const targetHourNum = targetDateObj.getUTCHours();
+      const isNight = targetHourNum < 6 || targetHourNum >= 19;
+      const utcInfo = getUTCOffsetInfo(tz, now);
+
+      return {
+        hm: `${hour}:${minute}`,
+        sec: second,
+        dayPeriod,
+        formattedDate,
+        diffLabel,
+        relativeDay,
+        isNight,
+        utcLabel: utcInfo.label,
+        offsetMinutes: utcInfo.offsetMinutes
+      };
+    }
+
+    function parseIntlPartsToUTCDate(parts) {
+      const map = {};
+      for (const p of parts) {
+        map[p.type] = parseInt(p.value, 10);
+      }
+      const h = map.hour === 24 ? 0 : map.hour;
+      return new Date(Date.UTC(map.year, map.month - 1, map.day, h, map.minute, 0));
+    }
+
+    function isCityCurrentlyDay(tz) {
+      const info = getTimeDataForTimezone(tz, new Date());
+      return !info.isNight;
+    }
+
+    function tickClocks() {
+      const now = new Date();
+
+      const localStatus = document.getElementById('local-status');
+      if (localStatus) {
+        const userTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+        const localTimeStr = new Intl.DateTimeFormat('pt-BR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: state.hour12
+        }).format(now);
+        localStatus.textContent = `Seu horário (${userTz}): ${localTimeStr}`;
+      }
+
+      for (const id of state.selectedIds) {
+        const city = WORLD_CITIES.find(c => c.id === id);
+        if (!city) continue;
+
+        const info = getTimeDataForTimezone(city.tz, now);
+        const hmEl = document.getElementById(`clock-hm-${id}`);
+        const secEl = document.getElementById(`clock-sec-${id}`);
+        const periodEl = document.getElementById(`clock-period-${id}`);
+        const dateEl = document.getElementById(`clock-date-${id}`);
+        const diffEl = document.getElementById(`clock-diff-${id}`);
+        const relDayEl = document.getElementById(`clock-relday-${id}`);
+
+        if (hmEl) hmEl.textContent = info.hm;
+        if (secEl) secEl.textContent = info.sec;
+        if (periodEl) {
+          periodEl.textContent = info.dayPeriod;
+          periodEl.style.display = state.hour12 && info.dayPeriod ? 'inline-block' : 'none';
+        }
+        if (dateEl) dateEl.textContent = info.formattedDate;
+        if (diffEl) diffEl.textContent = info.diffLabel;
+        if (relDayEl) relDayEl.textContent = info.relativeDay;
+      }
+
+      // Se o modal estiver aberto, atualiza também os horários das linhas visíveis
+      const modal = document.getElementById('directory-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        document.querySelectorAll('[data-dir-tz]').forEach(el => {
+          const tz = el.getAttribute('data-dir-tz');
+          const t = getTimeDataForTimezone(tz, now);
+          el.textContent = `${t.hm} ${t.dayPeriod}`.trim();
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. RENDERIZAÇÃO DOS CARDS, CHIPS E DIRETORIO MODAL
+    // =========================================================================
+    function getSortedSelectedCities() {
+      const now = new Date();
+      const cities = state.selectedIds
+        .map(id => WORLD_CITIES.find(c => c.id === id))
+        .filter(Boolean);
+
+      return cities.sort((a, b) => {
+        const aPinned = state.pinnedIds.includes(a.id) ? 0 : 1;
+        const bPinned = state.pinnedIds.includes(b.id) ? 0 : 1;
+        if (aPinned !== bPinned) return aPinned - bPinned;
+
+        if (state.sortBy === 'name') {
+          return a.name.localeCompare(b.name, 'pt-BR');
+        }
+        if (state.sortBy === 'country') {
+          return a.country.localeCompare(b.country, 'pt-BR') || a.name.localeCompare(b.name, 'pt-BR');
+        }
+        if (state.sortBy === 'offset') {
+          const offA = getUTCOffsetInfo(a.tz, now).offsetMinutes;
+          const offB = getUTCOffsetInfo(b.tz, now).offsetMinutes;
+          return offA - offB;
+        }
+        if (state.sortBy === 'temp-desc') {
+          const tA = state.weatherCache[a.id]?.tempC ?? -999;
+          const tB = state.weatherCache[b.id]?.tempC ?? -999;
+          return tB - tA;
+        }
+        if (state.sortBy === 'temp-asc') {
+          const tA = state.weatherCache[a.id]?.tempC ?? 999;
+          const tB = state.weatherCache[b.id]?.tempC ?? 999;
+          return tA - tB;
+        }
+        return 0;
+      });
+    }
+
+    function renderCitiesGrid() {
+      const grid = document.getElementById('cities-grid');
+      const emptyState = document.getElementById('empty-state');
+      const countBadge = document.getElementById('cities-count');
+
+      const cities = getSortedSelectedCities();
+      countBadge.textContent = `${cities.length} ${cities.length === 1 ? 'local' : 'locais'}`;
+
+      if (cities.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const now = new Date();
+
+      grid.innerHTML = cities.map(city => {
+        const isPinned = state.pinnedIds.includes(city.id);
+        const timeInfo = getTimeDataForTimezone(city.tz, now);
+        const weather = state.weatherCache[city.id];
+
+        const tempStr = weather ? formatTemperature(weather.tempC) : '--°';
+        const feelsStr = weather ? formatTemperature(weather.feelsC) : '--°';
+        const windStr = weather && weather.windKmh ? `${weather.windKmh} km/h` : '-- km/h';
+        const weatherMeta = weather
+          ? getWeatherMeta(weather.code, weather.isDay)
+          : { label: 'Carregando...', icon: '⏳', badgeClass: 'bg-slate-500/15 text-slate-500' };
+
+        const cardBorderClass = isPinned
+          ? 'border-blue-500/60 dark:border-blue-500/50 ring-1 ring-blue-500/20'
+          : 'border-slate-200/90 dark:border-slate-800';
+
+        const roleBadge = city.isCapital
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">Capital</span>`
+          : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">Fuso Regional</span>`;
+
+        const dayNightBadge = timeInfo.isNight
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-950/80 text-indigo-300 border border-indigo-800/60">🌙 Noite</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">☀️ Dia</span>`;
+
+        return `
+          <article class="card-enter group relative bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-sm hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30 border ${cardBorderClass} transition-all duration-300 flex flex-col justify-between">
+            
+            <!-- Topo do Card: Bandeira, Cidade, País, Fuso e Ações -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                  ${city.flag}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white truncate">
+                      ${city.name}
+                    </h3>
+                    ${roleBadge}
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    ${city.country} • <span class="font-mono font-semibold text-slate-600 dark:text-slate-300">${timeInfo.utcLabel}</span>
+                  </p>
+                  <p class="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                    ${city.regionNote}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Botões Fixar e Remover -->
+              <div class="flex items-center gap-1 shrink-0">
+                <button 
+                  onclick="togglePinCity('${city.id}')" 
+                  title="${isPinned ? 'Desafixar favorita' : 'Fixar no topo'}"
+                  aria-label="${isPinned ? 'Desafixar favorita' : 'Fixar no topo'}"
+                  class="p-2 rounded-xl transition ${isPinned ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200'}"
+                >
+                  <svg class="w-4 h-4" fill="${isPinned ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                  </svg>
+                </button>
+                <button 
+                  onclick="removeCity('${city.id}')" 
+                  title="Remover local"
+                  aria-label="Remover local"
+                  class="p-2 rounded-xl text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 transition"
+                >
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Centro do Card: Relógio Digital e Data -->
+            <div class="my-4 py-4 px-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50">
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="flex items-baseline gap-1.5 font-mono">
+                  <span id="clock-hm-${city.id}" class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    ${timeInfo.hm}
+                  </span>
+                  <span id="clock-sec-${city.id}" class="text-base sm:text-lg font-medium text-blue-600 dark:text-blue-400">
+                    ${timeInfo.sec}
+                  </span>
+                  <span id="clock-period-${city.id}" style="display:${state.hour12 && timeInfo.dayPeriod ? 'inline-block' : 'none'}" class="ml-1 text-xs font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                    ${timeInfo.dayPeriod}
+                  </span>
+                </div>
+                ${dayNightBadge}
+              </div>
+
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="text-slate-600 dark:text-slate-300 font-medium capitalize">
+                  <strong id="clock-relday-${city.id}" class="text-slate-800 dark:text-white">${timeInfo.relativeDay}</strong> • 
+                  <span id="clock-date-${city.id}">${timeInfo.formattedDate}</span>
+                </span>
+                <span id="clock-diff-${city.id}" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  ${timeInfo.diffLabel}
+                </span>
+              </div>
+            </div>
+
+            <!-- Rodapé do Card: Temperatura, Ícone de Clima, Sensação Térmica e Vento -->
+            <div class="flex items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-3">
+                <span class="text-3xl leading-none select-none" role="img" aria-label="${weatherMeta.label}">
+                  ${weatherMeta.icon}
+                </span>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-2xl font-extrabold text-slate-900 dark:text-white">
+                      ${tempStr}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${weatherMeta.badgeClass}">
+                      ${weatherMeta.label}
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Sensação: <strong class="text-slate-700 dark:text-slate-200">${feelsStr}</strong> • Vento: <strong class="text-slate-700 dark:text-slate-200">${windStr}</strong>
+                    ${weather && weather.isOfflineFallback ? '<span class="ml-1 text-[10px] text-amber-500">(estimado)</span>' : ''}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderQuickAddChips() {
+      const container = document.getElementById('quick-add-chips');
+      if (!container) return;
+
+      container.innerHTML = QUICK_CHIP_IDS.map(id => {
+        const city = WORLD_CITIES.find(c => c.id === id);
+        if (!city) return '';
+        const isAdded = state.selectedIds.includes(city.id);
+
+        return `
+          <button 
+            onclick="${isAdded ? `removeCity('${city.id}')` : `addCity('${city.id}')`}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              isAdded
+                ? 'bg-blue-600/10 border-blue-500/40 text-blue-700 dark:text-blue-300'
+                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-500'
+            }"
+          >
+            <span>${city.flag}</span>
+            <span>${city.name}</span>
+            <span class="text-[10px] opacity-75">${isAdded ? '✓' : '+'}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6B. MODAL EXPLORADOR DE TODAS AS CAPITAIS E PAÍSES COM MÚLTIPLOS FUSOS
+    // =========================================================================
+    function openDirectoryModal(initialTab = 'all') {
+      state.activeTab = initialTab;
+      const modal = document.getElementById('directory-modal');
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      renderDirectoryTabs();
+      renderDirectoryList();
+    }
+
+    function closeDirectoryModal() {
+      const modal = document.getElementById('directory-modal');
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function setDirectoryTab(tab) {
+      state.activeTab = tab;
+      renderDirectoryTabs();
+      renderDirectoryList();
+    }
+
+    function renderDirectoryTabs() {
+      const tabsContainer = document.getElementById('directory-tabs');
+      const tabs = [
+        { id: 'all', label: `Todos (${WORLD_CITIES.length})` },
+        { id: 'multi', label: `🌐 Países com Vários Fusos (${MULTI_TZ_COUNTRY_CODES.size})` },
+        { id: 'Américas', label: 'Américas' },
+        { id: 'Europa', label: 'Europa' },
+        { id: 'Ásia', label: 'Ásia' },
+        { id: 'África', label: 'África' },
+        { id: 'Oceania', label: 'Oceania' }
+      ];
+
+      tabsContainer.innerHTML = tabs.map(t => {
+        const isActive = state.activeTab === t.id;
+        return `
+          <button
+            onclick="setDirectoryTab('${t.id}')"
+            class="shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+              isActive
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }"
+          >
+            ${t.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderDirectoryList() {
+      const container = document.getElementById('directory-list-container');
+      const summary = document.getElementById('directory-summary');
+      const query = normalizeText(document.getElementById('modal-search-input')?.value || '');
+      const now = new Date();
+
+      let filtered = WORLD_CITIES.filter(city => {
+        if (state.activeTab === 'multi') {
+          if (!MULTI_TZ_COUNTRY_CODES.has(city.code)) return false;
+        } else if (state.activeTab !== 'all') {
+          if (city.continent !== state.activeTab) return false;
+        }
+
+        if (!query) return true;
+        const utcInfo = getUTCOffsetInfo(city.tz, now);
+        return (
+          normalizeText(city.name).includes(query) ||
+          normalizeText(city.country).includes(query) ||
+          normalizeText(city.continent).includes(query) ||
+          normalizeText(city.regionNote).includes(query) ||
+          normalizeText(utcInfo.label).includes(query)
+        );
+      });
+
+      summary.textContent = `Exibindo ${filtered.length} ${filtered.length === 1 ? 'localidade' : 'localidades'}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-500 dark:text-slate-400 text-sm">
+            Nenhuma capital ou fuso encontrado com esses filtros.
+          </div>
+        `;
+        return;
+      }
+
+      // Se estiver na aba "Países com Vários Fusos", agrupa por país com botão "Adicionar todos os fusos"
+      if (state.activeTab === 'multi') {
+        const grouped = {};
+        filtered.forEach(c => {
+          if (!grouped[c.country]) grouped[c.country] = [];
+          grouped[c.country].push(c);
+        });
+
+        container.innerHTML = Object.entries(grouped).map(([countryName, list]) => {
+          const allAdded = list.every(c => state.selectedIds.includes(c.id));
+          return `
+            <div class="mb-6 bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${list[0].flag}</span>
+                  <div>
+                    <h4 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">${countryName}</h4>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${list.length} fusos horários cadastrados</p>
+                  </div>
+                </div>
+                <button
+                  onclick="addMultipleCities([${list.map(c => `'${c.id}'`).join(',')}])"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    allAdded
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 cursor-default'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                  }"
+                >
+                  ${allAdded ? '✓ Todos adicionados' : '+ Adicionar todos os fusos'}
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                ${list.map(city => renderDirectoryItemCard(city, now)).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // Ordena alfabeticamente por país na visualização padrão do diretório
+      filtered.sort((a, b) => a.country.localeCompare(b.country, 'pt-BR') || (b.isCapital - a.isCapital));
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${filtered.map(city => renderDirectoryItemCard(city, now)).join('')}
+        </div>
+      `;
+    }
+
+    function renderDirectoryItemCard(city, now) {
+      const isAdded = state.selectedIds.includes(city.id);
+      const t = getTimeDataForTimezone(city.tz, now);
+
+      return `
+        <div class="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-lg shrink-0">${city.flag}</span>
+              <span class="font-bold text-sm text-slate-900 dark:text-white truncate">${city.name}</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              ${city.country}
+            </p>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${city.isCapital ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'}">
+                ${city.isCapital ? 'Capital' : 'Fuso'}
+              </span>
+              <span class="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300" data-dir-tz="${city.tz}">
+                ${t.hm} ${t.dayPeriod}
+              </span>
+              <span class="text-[10px] font-mono text-slate-400">(${t.utcLabel})</span>
+            </div>
+          </div>
+          <button
+            onclick="${isAdded ? `removeCity('${city.id}', true)` : `addCity('${city.id}', true)`}"
+            class="shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition ${
+              isAdded
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-500/15 hover:text-rose-600'
+                : 'bg-blue-600 hover:bg-blue-700 text-white'
+            }"
+          >
+            ${isAdded ? '✓ Adicionado' : '+ Adicionar'}
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. AÇÕES DO USUÁRIO (BUSCA, ADICIONAR, REMOVER, FIXAR, UNIDADES, TEMA)
+    // =========================================================================
+    async function addCity(cityId, fromModal = false) {
+      const city = WORLD_CITIES.find(c => c.id === cityId);
+      if (!city) return;
+
+      if (state.selectedIds.includes(cityId)) {
+        showToast(`${city.name} já está no seu painel.`, 'info');
+        return;
+      }
+
+      state.selectedIds.push(cityId);
+      saveState();
+      renderQuickAddChips();
+      renderCitiesGrid();
+      if (fromModal) renderDirectoryList();
+      else clearSearchInput();
+
+      showToast(`${city.flag} ${city.name} adicionada!`, 'success');
+
+      await fetchCityWeather(city);
+      renderCitiesGrid();
+    }
+
+    async function addMultipleCities(ids) {
+      const toAdd = ids.filter(id => !state.selectedIds.includes(id));
+      if (toAdd.length === 0) return;
+
+      state.selectedIds.push(...toAdd);
+      saveState();
+      renderQuickAddChips();
+      renderCitiesGrid();
+      renderDirectoryList();
+      showToast(`${toAdd.length} fusos adicionados ao painel!`, 'success');
+
+      const citiesObj = toAdd.map(id => WORLD_CITIES.find(c => c.id === id)).filter(Boolean);
+      await Promise.all(citiesObj.map(c => fetchCityWeather(c)));
+      renderCitiesGrid();
+    }
+
+    function removeCity(cityId, fromModal = false) {
+      const city = WORLD_CITIES.find(c => c.id === cityId);
+      state.selectedIds = state.selectedIds.filter(id => id !== cityId);
+      state.pinnedIds = state.pinnedIds.filter(id => id !== cityId);
+      saveState();
+      renderQuickAddChips();
+      renderCitiesGrid();
+      if (fromModal) renderDirectoryList();
+      if (city) {
+        showToast(`${city.name} removida do painel.`, 'info');
+      }
+    }
+
+    function togglePinCity(cityId) {
+      const city = WORLD_CITIES.find(c => c.id === cityId);
+      if (!city) return;
+
+      if (state.pinnedIds.includes(cityId)) {
+        state.pinnedIds = state.pinnedIds.filter(id => id !== cityId);
+        showToast(`${city.name} desafixada.`, 'info');
+      } else {
+        state.pinnedIds.push(cityId);
+        showToast(`${city.name} fixada no topo!`, 'success');
+      }
+      saveState();
+      renderCitiesGrid();
+    }
+
+    function resetDefaultCities() {
+      state.selectedIds = [...DEFAULT_CITY_IDS];
+      state.pinnedIds = ['brasilia'];
+      saveState();
+      renderQuickAddChips();
+      renderCitiesGrid();
+      refreshAllWeather(false);
+      showToast('Painel padrão restaurado.', 'success');
+    }
+
+    function setSortMode(mode) {
+      state.sortBy = mode;
+      saveState();
+      renderCitiesGrid();
+    }
+
+    function setTempUnit(unit) {
+      state.tempUnit = unit;
+      saveState();
+      updateControlsUI();
+      renderCitiesGrid();
+    }
+
+    function setHourFormat(is12h) {
+      state.hour12 = is12h;
+      saveState();
+      updateControlsUI();
+      tickClocks();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+    }
+
+    function updateControlsUI() {
+      const btnC = document.getElementById('btn-unit-c');
+      const btnF = document.getElementById('btn-unit-f');
+      const btn24 = document.getElementById('btn-hour-24');
+      const btn12 = document.getElementById('btn-hour-12');
+      const sortSel = document.getElementById('sort-select');
+
+      const activeClass = 'bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-sm';
+      const inactiveClass = 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+
+      btnC.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.tempUnit === 'C' ? activeClass : inactiveClass}`;
+      btnF.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.tempUnit === 'F' ? activeClass : inactiveClass}`;
+
+      btn24.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${!state.hour12 ? activeClass : inactiveClass}`;
+      btn12.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.hour12 ? activeClass : inactiveClass}`;
+
+      if (sortSel) sortSel.value = state.sortBy;
+    }
+
+    // =========================================================================
+    // 8. LÓGICA DA BARRA DE BUSCA INTELIGENTE (SEM ACENTOS + UTC/CONTINENTE)
+    // =========================================================================
+    function normalizeText(str) {
+      return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
+
+    function setupSearch() {
+      const input = document.getElementById('city-search');
+      const resultsBox = document.getElementById('search-results');
+      const clearBtn = document.getElementById('clear-search');
+
+      input.addEventListener('input', () => {
+        const query = normalizeText(input.value);
+        clearBtn.classList.toggle('hidden', query.length === 0);
+
+        if (!query) {
+          resultsBox.classList.add('hidden');
+          resultsBox.innerHTML = '';
+          return;
+        }
+
+        const now = new Date();
+        const matches = WORLD_CITIES.filter(city => {
+          const utcLabel = getUTCOffsetInfo(city.tz, now).label;
+          return (
+            normalizeText(city.name).includes(query) ||
+            normalizeText(city.country).includes(query) ||
+            normalizeText(city.continent).includes(query) ||
+            normalizeText(city.regionNote).includes(query) ||
+            normalizeText(city.tz).includes(query) ||
+            normalizeText(utcLabel).includes(query)
+          );
+        }).slice(0, 25);
+
+        if (matches.length === 0) {
+          resultsBox.innerHTML = `
+            <div class="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              Nenhuma capital ou fuso encontrado para "<strong>${escapeHtml(input.value)}</strong>".
+            </div>
+          `;
+        } else {
+          resultsBox.innerHTML = matches.map(city => {
+            const isAdded = state.selectedIds.includes(city.id);
+            const utcLabel = getUTCOffsetInfo(city.tz, now).label;
+            return `
+              <button 
+                type="button"
+                onclick="addCity('${city.id}')"
+                class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 transition"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="text-xl shrink-0">${city.flag}</span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-sm font-semibold text-slate-900 dark:text-white truncate">${city.name}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${city.isCapital ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'}">
+                        ${city.isCapital ? 'Capital' : 'Fuso'}
+                      </span>
+                    </div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      ${city.country} • ${utcLabel} • ${city.regionNote}
+                    </div>
+                  </div>
+                </div>
+                <span class="shrink-0 ml-2 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                  isAdded
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-blue-600 text-white'
+                }">
+                  ${isAdded ? 'Adicionada' : '+ Adicionar'}
+                </span>
+              </button>
+            `;
+          }).join('');
+        }
+
+        resultsBox.classList.remove('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !resultsBox.contains(e.target)) {
+          resultsBox.classList.add('hidden');
+        }
+      });
+
+      input.addEventListener('focus', () => {
+        if (input.value.trim().length > 0) {
+          resultsBox.classList.remove('hidden');
+        }
+      });
+    }
+
+    function clearSearchInput() {
+      const input = document.getElementById('city-search');
+      const resultsBox = document.getElementById('search-results');
+      const clearBtn = document.getElementById('clear-search');
+      input.value = '';
+      resultsBox.classList.add('hidden');
+      clearBtn.classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // =========================================================================
+    // 9. NOTIFICAÇÕES TOAST E INICIALIZAÇÃO
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colors = {
+        success: 'bg-slate-900 dark:bg-slate-800 text-white border-emerald-500/50',
+        warning: 'bg-slate-900 dark:bg-slate-800 text-amber-300 border-amber-500/50',
+        info: 'bg-slate-900 dark:bg-slate-800 text-slate-100 border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-xl border ${colors[type] || colors.info} transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      applyTheme();
+      updateControlsUI();
+      setupSearch();
+      renderQuickAddChips();
+      renderCitiesGrid();
+      tickClocks();
+
+      const totalCountEl = document.getElementById('total-catalog-count');
+      if (totalCountEl) totalCountEl.textContent = WORLD_CITIES.length;
+
+      refreshAllWeather(false);
+      setInterval(tickClocks, 1000);
+      setInterval(() => refreshAllWeather(false), 10 * 60 * 1000);
+
+      document.getElementById('theme-toggle-desktop')?.addEventListener('click', toggleTheme);
+      document.getElementById('theme-toggle-mobile')?.addEventListener('click', toggleTheme);
+
+      // Fecha modal com tecla ESC
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDirectoryModal();
+      });
+    });
+  </script>
+</body>
+</html>
